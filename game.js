@@ -428,6 +428,14 @@ const MENU_BTNS = [
 const touchPts = {}, touchKeys = {};
 function canvasPos(e) {
   const r = cvs.getBoundingClientRect();
+  // 竖屏时画布被 CSS 旋转了 90°（铺满屏幕），手指坐标要反向旋转回逻辑坐标
+  if (r.height > r.width) {
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const dx = e.clientX - cx, dy = e.clientY - cy;
+    const Wd = r.height, Hd = r.width;     // 旋转前的显示宽 / 高
+    const lx = dy, ly = -dx;               // rotate(90°) 的逆变换
+    return { x: (lx / Wd + 0.5) * W, y: (ly / Hd + 0.5) * H };
+  }
   return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
 }
 function hitBtn(pt) {
