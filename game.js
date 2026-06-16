@@ -42,6 +42,24 @@ function clearProgress() {
 }
 let savedGame = loadProgress();   // 封面读取上次进度
 
+/* ---------------- 数据打点（GoatCounter 自定义事件） ----------------
+   未配置统计代号时静默无操作；基础流量由 count.js 自动统计 */
+function track(path, title) {
+  try {
+    if (window.goatcounter && window.goatcounter.count) {
+      window.goatcounter.count({ path: 'zoe/' + path, title: title || path, event: true });
+    }
+  } catch (e) {}
+}
+// 把世界坐标映射成关卡段名（死亡热点用）
+function sectionAt(x) {
+  if (x < 1950) return '1-起笔画路';
+  if (x < 2950) return '2-橡皮追逐';
+  if (x < 4350) return '3-骑龙渡崖';
+  if (x < 5760) return '4-黑暗山洞';
+  return '5-决战墨怪';
+}
+
 /* ---------------- 镜头与演出 ---------------- */
 const cam = { cx: W / 2, cy: H / 2, zoom: 1 };
 let cineQ = [], cine = null;  // 运镜队列：{x,y,zoom,dur,t,lock}
@@ -296,9 +314,6 @@ const cavePlats = [
 ];
 const inkGate = { x: 5760, y: GROUND_Y - 170, w: 36, h: 170, open: false, anim: 0 };
 
-/* ---------------- 终幕反转：橡皮擦的回归（已被用得只剩一小块） ---------------- */
-const finale = { state: 'none', x: 6905, y: -240, vy: 0, t: 0, w: 52, h: 60 };
-
 /* ---------------- 改稿时刻：佐伊嫌路太顺，当场擦掉重画 ---------------- */
 const REWRITE_X0 = 4540, REWRITE_X1 = 4700;
 const REWRITE_STONES = [
@@ -349,7 +364,7 @@ const beats = [
   { x: 5200, ev: null, layer: 'memory', text: '那几页，佐伊涂掉了整整一支黑蜡笔。妈妈还以为她在生气。' },
   { x: 5950, ev: 'spawnMonsters', layer: 'story', text: '「但每个故事的最后，总会有怪物。」十岁的佐伊对此非常确定。' },
   { x: 6100, ev: 'drawSwords', layer: 'story', text: '「所以勇敢的人，要有一把剑。」这一笔，她画得特别认真。' },
-  { x: 6500, ev: 'spawnBoss', layer: 'story', text: '「最大的那团影子挡在结局前面。它的名字，叫做：不敢写完。」' },
+  { x: 6500, ev: 'spawnBoss', layer: 'story', text: '「最大的那团影子，挡在结局前面。它的名字，叫做：『我不行』。」' },
   { x: 6890, ev: null, cond: 'unlocked', layer: 'memory', text: '最后一页写着：「每个故事的结尾，都是下一个故事的开头。」后来，佐伊真的成了作家。' },
 ];
 
@@ -548,7 +563,6 @@ function startGame(n, resumeCp) {
   quiz.started = false; quiz.active = false;
   quiz.qs = []; quiz.idx = 0; quiz.cool = 0; quiz.sel = -1; quiz.ok = false; quiz.miss = 0;
   owl.mood = 0;
-  finale.state = 'none'; finale.x = 6905; finale.y = -240; finale.vy = 0; finale.t = 0;
   inkGate.open = false; inkGate.anim = 0;
   darkness = 0;
   particles = [];
@@ -562,6 +576,7 @@ function startGame(n, resumeCp) {
   paused = false;
   mode = 'play';
   if (resumeCp) fastForwardTo(resumeCp);
+  track(resumeCp ? 'start/续读' : 'start/' + n + '人', resumeCp ? '续读上次' : n + '人新开局');
   beep(520, 0.12, 'triangle', 0.05);
 }
 
@@ -602,6 +617,7 @@ function kill(p, fromSeq) {
   if (p.dead > 0) return;
   p.dead = 45;
   deaths++;
+  if (!fromSeq) track('死亡/' + sectionAt(p.x));   // 死亡热点（序列连带死亡不重复计）
   beep(140, 0.3, 'sawtooth', 0.06);
   for (let i = 0; i < 14; i++) {
     particles.push({
@@ -818,6 +834,7 @@ function update() {
           const ok = q.c === -1 || i === q.c;
           quiz.ok = ok;
           owl.mood = ok ? 70 : -70;
+          track('答题/第' + (quiz.idx + 1) + '题-' + (ok ? '答对' : '答错'));
           if (ok) {
             beep(880, 0.1, 'triangle', 0.05);
             setTimeout(() => beep(1320, 0.14, 'triangle', 0.05), 90);
@@ -865,57 +882,6 @@ function update() {
   if (owl.mood > 0) owl.mood--;
   else if (owl.mood < 0) owl.mood++;
   if (inkGate.open && inkGate.anim < 1) inkGate.anim = Math.min(1, inkGate.anim + 0.02);
-  // —— 终幕反转：门前，橡皮擦最后一次落下 ——
-  if (finale.state === 'none' && !doorLocked && !cine &&
-      players.some(p => p.dead === 0 && p.x > 6760)) {
-    finale.state = 'drop'; finale.vy = 0; finale.t = 0;
-    narration = { text: '「就在门前——那团熟悉的影子，又一次从天上落了下来！」', t0: frame, played: 0, layer: 'story' };
-    beep(110, 0.4, 'sawtooth', 0.06);
-    playCine(finale.x + finale.w / 2, 380, 1.3, 175, true);
-  } else if (finale.state === 'drop') {
-    finale.vy += GRAVITY; finale.y += finale.vy;
-    if (finale.y >= GROUND_Y - finale.h) {
-      finale.y = GROUND_Y - finale.h;
-      finale.state = 'stare'; finale.t = 0;
-      camShake = 9; hitStop = Math.max(hitStop, 6);
-      beep(70, 0.3, 'square', 0.07);
-      for (let i = 0; i < 14; i++) {
-        particles.push({
-          x: finale.x + finale.w / 2, y: GROUND_Y - 4,
-          vx: (Math.random() - 0.5) * 5, vy: -Math.random() * 3,
-          life: 26, max: 26, r: 2 + Math.random() * 2, col: '#b9b2a0',
-        });
-      }
-    }
-  } else if (finale.state === 'stare') {
-    finale.t++;
-    if (finale.t === 50) {
-      narration = { text: '「……咦？」', t0: frame, played: 0, layer: 'story' };
-    }
-    if (finale.t === 96) {
-      narration = { text: '「它已经被用得只剩小小一块了。它狠狠瞪了一眼——然后一蹦一蹦地，离开了这个故事。」', t0: frame, played: 0, layer: 'story' };
-    }
-    if (finale.t >= 165) { finale.state = 'hop'; finale.t = 0; finale.vy = -7; }
-  } else if (finale.state === 'hop') {
-    finale.t++;
-    finale.x -= 3.2;
-    finale.vy += GRAVITY; finale.y += finale.vy;
-    if (finale.y >= GROUND_Y - finale.h) {
-      finale.y = GROUND_Y - finale.h; finale.vy = -7;
-      beep(300 + Math.random() * 140, 0.06, 'square', 0.03);
-      for (let i = 0; i < 4; i++) {
-        particles.push({
-          x: finale.x + finale.w / 2, y: GROUND_Y - 4,
-          vx: (Math.random() - 0.5) * 3, vy: -Math.random() * 2,
-          life: 20, max: 20, r: 1.8, col: '#b9b2a0',
-        });
-      }
-    }
-    if (finale.t === 75) {
-      narration = { text: '多年后佐伊才明白：害怕不会消失。但每写完一个故事，它就会变小一点。', t0: frame, played: 0, layer: 'memory' };
-    }
-    if (finale.t > 300 || finale.x < 6360) finale.state = 'gone';
-  }
   // —— 改稿时刻：擦掉一段路，当场重画成踏脚石 ——
   if (rewrite.state === 'think') {
     rewrite.t++;
@@ -1027,6 +993,7 @@ function update() {
           cp.active = true; beep(700, 0.1, 'triangle', 0.04);
           saveProgress(players.length, cp.x);   // 自动存档，关页重进可续
           savedGame = loadProgress();
+          track('漏斗/' + (checkpoints.indexOf(cp) + 1) + '-到达存档点' + (checkpoints.indexOf(cp) + 1));
         }
         players.forEach(q => {
           if (cp.x > q.spawnX) { q.spawnX = cp.x; q.spawnY = GROUND_Y - 48; }
@@ -1040,6 +1007,9 @@ function update() {
     mode = 'win';
     winFrame = frame;
     clearProgress(); savedGame = null;   // 通关了，存档归零
+    const secs = Math.floor((frame - startFrame) / 60);
+    track('漏斗/9-通关', '通关 · ' + gotStars + '/' + TOTAL_STARS + '星 · 死' + deaths + '次 · ' + secs + '秒');
+    track('通关/摘星-' + gotStars + '颗');
     flip = FLIP_MAX;          // 翻到最后一页
     letterbox = 0;
     beep(660, 0.15, 'triangle', 0.06);
@@ -1225,7 +1195,7 @@ function updatePlayer(p) {
         }
         if (m.big) {
           doorLocked = false;
-          narration = { text: '影子散开了。原来把故事写完，并没有想象中那么可怕。', t0: frame, played: 0, layer: 'memory' };
+          narration = { text: '影子散开了。原来那句『我不行』，从来都不是真的。', t0: frame, played: 0, layer: 'memory' };
           beep(660, 0.15, 'triangle', 0.06);
           setTimeout(() => beep(990, 0.25, 'triangle', 0.06), 160);
           slowmo = 50;                                      // 慢动作定格
@@ -1783,7 +1753,6 @@ function drawHazardsErased() {
   drawErased();
   drawRewrite();
   drawChaseEraser();
-  if (finale.state !== 'none' && finale.state !== 'gone') drawEraser3D(finale, 1);
 }
 
 // 黑蜡笔山洞：洞顶涂黑、钟乳石、光照平台、灯笼、墨水之门
