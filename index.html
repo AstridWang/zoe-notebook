@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fdfbf3">
+<title>佐伊的笔记本 · 双影奇境同人复刻</title>
+
+<!-- 社交分享（微信 / 朋友圈 / Twitter 等） -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="佐伊的笔记本 · 双影奇境同人复刻">
+<meta property="og:description" content="走进一个写到一半的故事：铅笔画路、橡皮追逐、骑龙渡崖、猫头鹰三问、拔剑斩墨怪。2D 涂鸦世界 × 3D 真实文具。">
+<!-- 发布时把封面截图命名为 cover.png 放同目录，分享会显示缩略图 -->
+<meta property="og:image" content="cover.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<!-- 内联 SVG favicon：一支小铅笔，无需额外文件 -->
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23fdfbf3'/><g transform='rotate(45 16 16)'><rect x='13' y='5' width='6' height='15' fill='%23f0c84a'/><polygon points='13,20 19,20 16,26' fill='%23e9a23b'/><polygon points='14.5,24 17.5,24 16,26' fill='%233c3c3c'/><rect x='13' y='4' width='6' height='3' fill='%23ee98a9'/></g></svg>">
+
+<style>
+  html,body{margin:0;height:100%;background:#d8d3c8;display:flex;align-items:center;justify-content:center;
+            overflow:hidden;overscroll-behavior:none;
+            -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  /* 显示尺寸固定为逻辑 960×540（桌面），backing store 为 DPR 倍 → 高清不放大 */
+  canvas{background:#fdfbf3;box-shadow:0 12px 40px rgba(0,0,0,.35);border-radius:6px;
+         width:min(100vw,960px);height:auto;aspect-ratio:16/9;max-height:100vh;
+         image-rendering:auto;touch-action:none;}
+  /* 竖屏提示（仅触屏设备） */
+  #rotate{display:none;position:fixed;inset:0;background:#fdfbf3;z-index:9;
+          align-items:center;justify-content:center;flex-direction:column;
+          font:700 22px "Comic Sans MS","PingFang SC",cursive;color:#555;text-align:center;line-height:1.6;}
+  @media (orientation:portrait) and (pointer:coarse) {
+    #rotate{display:flex;}
+  }
+</style>
+</head>
+<body>
+<canvas id="game" width="960" height="540"></canvas>
+<div id="rotate">📖↻<br>把手机转成横屏，<br>才能翻开这本笔记本</div>
+<script src="game.js"></script>
+</body>
+</html>
